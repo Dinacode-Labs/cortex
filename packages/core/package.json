@@ -18,7 +18,7 @@
     "@cortex/database": "workspace:*",
     "@cortex/embeddings": "workspace:*",
     "@cortex/shared": "workspace:*",
-    "mammoth": "^1.13.0",
+    "mammoth": "^1.13.1",
     "nodemailer": "^10.2.1",
     "unpdf": "^1.9.1",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
