@@ -368,6 +368,8 @@ fixes things.
   generated files, so run it again to pick this up ([ADR-0066](docs/decisions.md#adr-0066)).
 
 ### Fixed
+- **The local quick start builds from a full checkout.** All services share the same image.
+  Enable the optional `maintenance` profile for nightly review. Saving and searching need no model.
 - **An empty `OPENROUTER_MODEL` falls back to the default model**, as an empty `LLM_MODEL` already
   did, instead of asking OpenRouter for a model with no name.
 - **Health stops listing a clash somebody already settled.** A memo marked obsolete, rejected or

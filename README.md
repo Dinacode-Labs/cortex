@@ -43,50 +43,63 @@ Apache-2.0. Found a vulnerability? See [`SECURITY.md`](./SECURITY.md).
 
 ## Try it on your machine
 
-Before setting anything up for your team, you can run a whole Cortex locally. All you need is
-Docker.
+You need Git, Docker with Compose v2.20 or later, Node.js ≥ 20 with npm, and ports 8080,
+8787 and 8788 free. Build the image from the full checkout. The Compose file alone
+does not include the Dockerfile or the source.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Dinacode-Labs/cortex/main/deploy/local.yml -o cortex-local.yml
-docker compose -f cortex-local.yml up -d
+git clone --depth 1 https://github.com/Dinacode-Labs/cortex.git
+cd cortex
+docker compose -f deploy/local.yml build server
+docker compose -f deploy/local.yml up -d --no-build --wait
 npm install -g @dinacodelabs/cortex
 cortex auth login --server http://localhost:8787
 ```
 
-The sign-in code is not emailed anywhere. It is printed to the server log:
+Enter an email address. While the CLI waits for the code, open another terminal in the
+`cortex` directory and find the last `[email:log]` message. No email leaves the machine.
 
 ```bash
-docker compose -f cortex-local.yml logs server | grep -oE '[0-9]{6}' | tail -1
+docker compose -f deploy/local.yml logs server
 ```
 
-That is it:
+Enter the code in the first terminal. In a separate test repository, run
 
 ```bash
-cortex link --create "My Project"   # in whatever repository you like
-cortex setup --all                  # wire up your agents
-cortex doctor                       # check every piece is in place
+cortex link --create "Trial" --server http://localhost:8787
 ```
 
-Everything listens on `127.0.0.1` only, the data survives a restart, and
-`docker compose -f cortex-local.yml down -v` removes it without a trace.
-
-**What works with no keys at all:** the 8 MCP tools, saving, searching, context packs, lint,
-and the web UI on `localhost:8080`.
-
-**What needs a model:** automatic session capture. Distilling a conversation into pieces of
-knowledge is exactly the job of the LLM, so without one the hooks produce nothing. Giving it
-a model does not mean editing the file:
+This writes `.cortex.json`. To try it without configuring your agents, save and find a
+decision. You can also open the web UI at http://localhost:8080.
 
 ```bash
-# Ollama, already running on your machine
+cortex mem save "We chose PostgreSQL for the ledger to keep transactions atomic." --type decision
+cortex mem search "PostgreSQL ledger"
+```
+
+**Optional nightly review.** From the `cortex` directory, enable the maintenance profile.
+The worker runs maintenance at 03:00 (container time). To try a pass now, run the second
+command too.
+
+```bash
+docker compose -f deploy/local.yml --profile maintenance up -d --no-build
+docker compose -f deploy/local.yml exec worker node apps/admin/dist/index.js maintain
+```
+
+Without a model the sweep flags only near duplicates. With one it also proposes groups
+and rewrites in *Review*. The team decides what to accept. Automatic session capture
+also needs a model. For example, with Ollama running on the host, the model pulled and
+`host.docker.internal` reachable from Docker, run
+
+```bash
 LLM_PROVIDER=openai-compatible LLM_ALLOW_NO_KEY=1 LLM_MODEL=llama3.1 \
   LLM_BASE_URL=http://host.docker.internal:11434/v1 \
-  docker compose -f cortex-local.yml up -d
-
-# or any OpenAI-compatible endpoint
-LLM_PROVIDER=openai-compatible LLM_BASE_URL=https://… LLM_API_KEY=… LLM_MODEL=… \
-  docker compose -f cortex-local.yml up -d
+  docker compose -f deploy/local.yml --profile maintenance up -d --no-build
 ```
+
+Services listen only on `127.0.0.1`. From `cortex`,
+`docker compose -f deploy/local.yml --profile maintenance down` keeps the database.
+Add `-v` to delete it. The CLI, local session and `.cortex.json` remain.
 
 The default embeddings are local and **not** semantic. They exist so the thing starts without
 keys, not so you can judge search quality. For that, point `EMBEDDINGS_*` at a real endpoint.

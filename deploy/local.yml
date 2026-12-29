@@ -1,7 +1,8 @@
 # Cortex on your machine, to try it out. This is NOT a production deployment: that is
 # deploy/docker-compose.yml, which adds TLS, backups and healthchecks.
 #
-#   docker compose -f local.yml up -d
+#   docker compose -f local.yml build server
+#   docker compose -f local.yml up -d --no-build
 #   cortex auth login --server http://localhost:8787
 #
 # Everything listens on 127.0.0.1 ONLY and nothing is exposed to the network. That is why
@@ -13,8 +14,8 @@
 name: cortex-local
 
 x-app: &app
-  image: ${CORTEX_IMAGE:-ghcr.io/dinacode-labs/cortex}:${CORTEX_VERSION:-latest}
-  # If you cloned the repo and would rather build it yourself, add --build.
+  # Build once from the checkout. Every service runs the same image.
+  image: ${CORTEX_IMAGE:-cortex-local}:${CORTEX_VERSION:-dev}
   build:
     context: ..
     dockerfile: Dockerfile
@@ -52,11 +53,11 @@ x-app: &app
     #   Ollama on your machine:
     #     LLM_PROVIDER=openai-compatible LLM_ALLOW_NO_KEY=1 \
     #     LLM_BASE_URL=http://host.docker.internal:11434/v1 LLM_MODEL=llama3.1 \
-    #     docker compose -f local.yml up -d
+    #     docker compose -f local.yml up -d --no-build
     #
     #   Any OpenAI-compatible endpoint:
     #     LLM_PROVIDER=openai-compatible LLM_BASE_URL=https://… LLM_API_KEY=… LLM_MODEL=… \
-    #     docker compose -f local.yml up -d
+    #     docker compose -f local.yml up -d --no-build
     LLM_PROVIDER: ${LLM_PROVIDER:-none}
     LLM_BASE_URL: ${LLM_BASE_URL:-}
     LLM_API_KEY: ${LLM_API_KEY:-}
@@ -115,8 +116,20 @@ services:
       HEALTH_PORT: "8788"
     ports: ["127.0.0.1:8788:8788"]
 
-# No `worker`: maintenance runs overnight and adds nothing to a trial. No `backup`: that is
-# what the production compose file is for.
+  worker:
+    <<: *app
+    profiles: [maintenance]
+    command: node apps/admin/dist/index.js maintain-worker
+    environment:
+      <<: *env
+      CORTEX_WORKER_HEARTBEAT_FILE: /tmp/cortex-worker.heartbeat
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"const{statSync}=require('node:fs');process.exit(Date.now()-statSync('/tmp/cortex-worker.heartbeat').mtimeMs<120000?0:1)\""]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
 networks:
   internal:
 
