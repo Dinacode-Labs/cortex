@@ -34,45 +34,65 @@ Apache-2.0. ¿Has encontrado una vulnerabilidad? Mira [`SECURITY.md`](./SECURITY
 
 ## Pruébalo en tu máquina
 
-Antes de montar nada para tu equipo puedes levantar un Cortex entero en local. Solo hace falta
-Docker.
+Necesitas Git, Docker con Compose v2.20 o posterior, Node.js ≥ 20 con npm y los puertos
+8080, 8787 y 8788 libres. Compila la imagen desde el repositorio completo. El archivo
+Compose por sí solo no incluye el Dockerfile ni el código.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Dinacode-Labs/cortex/main/deploy/local.yml -o cortex-local.yml
-docker compose -f cortex-local.yml up -d
+git clone --depth 1 https://github.com/Dinacode-Labs/cortex.git
+cd cortex
+docker compose -f deploy/local.yml build server
+docker compose -f deploy/local.yml up -d --no-build --wait
 npm install -g @dinacodelabs/cortex
 cortex auth login --server http://localhost:8787
 ```
 
-El código de acceso no se envía a ningún correo: se imprime en el log del servidor.
+Introduce un correo. Mientras el CLI espera el código, abre otra terminal en la carpeta
+`cortex` y busca el último mensaje `[email:log]`. No se envía ningún correo.
 
 ```bash
-docker compose -f cortex-local.yml logs server | grep -oE '[0-9]{6}' | tail -1
+docker compose -f deploy/local.yml logs server
 ```
 
-Y ya está:
+Introduce el código en la primera terminal. En un repositorio de prueba distinto, ejecuta
 
 ```bash
-cortex link --create "Mi Proyecto"   # en el repositorio que quieras
-cortex setup --all                   # configura tus agentes
-cortex doctor                        # comprueba que todo está en su sitio
+cortex link --create "Trial" --server http://localhost:8787
 ```
 
-Todo escucha **solo** en `127.0.0.1`, los datos sobreviven a un reinicio y
-`docker compose -f cortex-local.yml down -v` lo borra sin dejar rastro.
-
-**Qué funciona sin ninguna clave:** las 8 tools MCP, guardar, buscar, los context packs, el
-lint y la UI web en `localhost:8080`.
-
-**Qué necesita un modelo:** la captura automática de sesiones. Destilar una conversación en
-piezas de conocimiento es justo el trabajo del LLM, así que sin uno los hooks no producen nada.
+Esto escribe `.cortex.json`. Para probar sin configurar tus agentes, guarda y busca una
+decisión. También puedes abrir la interfaz en http://localhost:8080.
 
 ```bash
-# Ollama, ya corriendo en tu máquina
+cortex mem save "We chose PostgreSQL for the ledger to keep transactions atomic." --type decision
+cortex mem search "PostgreSQL ledger"
+```
+
+Para conectar [Claude Code y Codex](#para-developers), revisa los cambios con `cortex setup --all --dry-run`, ejecuta `cortex setup --all` para modificar la configuración de todos los agentes detectados y comprueba el resultado con `cortex doctor`.
+
+**Repaso nocturno opcional.** Desde la carpeta `cortex`, activa el perfil de mantenimiento.
+El worker se ejecuta a las 03:00 (hora del contenedor). Para probar el repaso ahora,
+ejecuta también la segunda orden.
+
+```bash
+docker compose -f deploy/local.yml --profile maintenance up -d --no-build
+docker compose -f deploy/local.yml exec worker node apps/admin/dist/index.js maintain
+```
+
+Sin modelo, el repaso solo señala duplicados muy cercanos. Con un modelo también propone
+agrupaciones y cambios de redacción en *Review*. El equipo decide qué acepta. La captura
+automática de sesiones también necesita un modelo. Por ejemplo, con Ollama en el host,
+el modelo ya descargado y `host.docker.internal` accesible desde Docker, ejecuta
+
+```bash
 LLM_PROVIDER=openai-compatible LLM_ALLOW_NO_KEY=1 LLM_MODEL=llama3.1 \
   LLM_BASE_URL=http://host.docker.internal:11434/v1 \
-  docker compose -f cortex-local.yml up -d
+  docker compose -f deploy/local.yml --profile maintenance up -d --no-build
 ```
+
+Los servicios solo escuchan en `127.0.0.1`. Desde `cortex`,
+`docker compose -f deploy/local.yml --profile maintenance down` conserva la base de datos.
+Añade `-v` para borrarla. El CLI, la sesión local y `.cortex.json` se conservan.
 
 Los embeddings por defecto son locales y **no** semánticos: existen para que esto arranque sin
 claves, no para juzgar la calidad de la búsqueda. Para eso, apunta `EMBEDDINGS_*` a un endpoint

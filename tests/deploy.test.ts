@@ -14,7 +14,7 @@ const root = resolve(import.meta.dirname, "..");
 const read = (rel: string): string => readFileSync(resolve(root, rel), "utf8");
 
 interface Compose {
-  services: Record<string, { ports?: string[]; healthcheck?: unknown; command?: string; networks?: string[]; image?: string }>;
+  services: Record<string, { ports?: string[]; profiles?: string[]; healthcheck?: unknown; command?: string; networks?: string[]; image?: string }>;
   volumes: Record<string, unknown>;
 }
 const compose = yamlParse(read("deploy/docker-compose.yml")) as Compose;
@@ -263,7 +263,14 @@ describe("local compose (trying it on your machine)", () => {
   });
 
   it("brings neither TLS nor backups: that is the production compose", () => {
-    expect(Object.keys(local.services).sort()).toEqual(["mcp", "migrate", "postgres", "server", "web"]);
+    expect(Object.keys(local.services).sort()).toEqual(["mcp", "migrate", "postgres", "server", "web", "worker"]);
+  });
+
+  it("only starts the maintenance worker on request and checks its heartbeat", () => {
+    const worker = local.services.worker!;
+    expect(worker.profiles).toEqual(["maintenance"]);
+    expect(worker.command).toContain("maintain-worker");
+    expect(JSON.stringify(worker.healthcheck)).toContain("cortex-worker.heartbeat");
   });
 
   it("the data survives a restart, which is rather the point of a memory", () => {
