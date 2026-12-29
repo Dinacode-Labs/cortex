@@ -68,6 +68,8 @@ cortex mem save "We chose PostgreSQL for the ledger to keep transactions atomic.
 cortex mem search "PostgreSQL ledger"
 ```
 
+Para conectar [Claude Code y Codex](#para-developers), revisa los cambios con `cortex setup --all --dry-run`, ejecuta `cortex setup --all` para modificar la configuración de todos los agentes detectados y comprueba el resultado con `cortex doctor`.
+
 **Repaso nocturno opcional.** Desde la carpeta `cortex`, activa el perfil de mantenimiento.
 El worker se ejecuta a las 03:00 (hora del contenedor). Para probar el repaso ahora,
 ejecuta también la segunda orden.

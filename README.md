@@ -77,6 +77,8 @@ cortex mem save "We chose PostgreSQL for the ledger to keep transactions atomic.
 cortex mem search "PostgreSQL ledger"
 ```
 
+To connect [Claude Code and Codex](#for-developers), preview with `cortex setup --all --dry-run`, run `cortex setup --all` to update all detected agents’ settings, then check with `cortex doctor`.
+
 **Optional nightly review.** From the `cortex` directory, enable the maintenance profile.
 The worker runs maintenance at 03:00 (container time). To try a pass now, run the second
 command too.
